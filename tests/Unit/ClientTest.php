@@ -13,9 +13,11 @@ declare(strict_types=1);
 
 namespace Ymir\Sdk\Tests\Unit;
 
+use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\ClientInterface as GuzzleClientInterface;
 use GuzzleHttp\Exception\ClientException as GuzzleClientException;
 use GuzzleHttp\Exception\ServerException;
+use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Arr;
@@ -1976,5 +1978,25 @@ class ClientTest extends TestCase
                    }));
 
         (new Client($httpClient, 'base_url'))->validateProjectConfiguration($projectId, ['configuration'], ['environment']);
+    }
+
+    public function testVerifiesTlsCertificatesForApiRequests(): void
+    {
+        $handler = new MockHandler([new Response(200, [], '[]')]);
+        $client = new Client(new GuzzleClient(['handler' => $handler]));
+
+        $client->getTeams();
+
+        $this->assertTrue($handler->getLastOptions()['verify']);
+    }
+
+    public function testVerifiesTlsCertificatesForAssetSigningRequests(): void
+    {
+        $handler = new MockHandler([new Response(200, [], '{"style.css":{"command":"store"}}')]);
+        $client = new Client(new GuzzleClient(['handler' => $handler]));
+
+        $client->getSignedAssetRequests(42, [['path' => 'style.css', 'hash' => 'abc']]);
+
+        $this->assertTrue($handler->getLastOptions()['verify']);
     }
 }

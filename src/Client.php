@@ -767,7 +767,6 @@ final class Client implements ClientInterface
             'fulfilled' => function (ResponseInterface $response) use (&$signedAssetRequests): void {
                 $signedAssetRequests[] = $this->decodeResponse($response);
             },
-            'options' => ['verify' => false],
         ]);
         $pool->promise()->wait();
 
@@ -960,7 +959,7 @@ final class Client implements ClientInterface
     private function request(string $method, string $uri, array $body = []): Collection
     {
         try {
-            $response = $this->httpClient->send($this->createRequest($method, $uri, $body), ['verify' => false]);
+            $response = $this->httpClient->send($this->createRequest($method, $uri, $body));
         } catch (GuzzleClientException $exception) {
             throw new ClientException($exception);
         }
