@@ -82,6 +82,17 @@ class ClientTest extends TestCase
         ];
     }
 
+    public static function userAgents(): array
+    {
+        $version = json_decode(file_get_contents(dirname(__DIR__, 2).'/.release-please-manifest.json'), true)['.'];
+
+        return [
+            'SDK alone' => [[], "ymir-sdk-php/{$version}"],
+            'one client agent' => [['ymir-cli/2.6.1'], "ymir-cli/2.6.1 ymir-sdk-php/{$version}"],
+            'multiple client agents' => [['wrapper/1.0', 'ymir-cli/2.6.1'], "wrapper/1.0 ymir-cli/2.6.1 ymir-sdk-php/{$version}"],
+        ];
+    }
+
     public function testAddBastionHost(): void
     {
         $httpClient = $this->createMock(GuzzleClientInterface::class);
@@ -1849,6 +1860,26 @@ class ClientTest extends TestCase
                    }));
 
         (new Client($httpClient, 'base_url'))->rotateDatabaseUserPassword($databaseServerId, $databaseUserId);
+    }
+
+    /**
+     * @dataProvider userAgents
+     */
+    public function testSendsVersionedUserAgent(array $clientAgents, string $expected): void
+    {
+        $handler = new MockHandler([
+            new Response(200, [], '[]'),
+            new Response(200, [], '{"style.css":{"command":"store"}}'),
+        ]);
+        $client = new Client(new GuzzleClient(['handler' => $handler]), 'https://example.com/api', null, $clientAgents);
+
+        $client->getTeams();
+
+        $this->assertSame($expected, $handler->getLastRequest()->getHeaderLine('User-Agent'));
+
+        $client->getSignedAssetRequests(42, [['path' => 'style.css', 'hash' => 'abc']]);
+
+        $this->assertSame($expected, $handler->getLastRequest()->getHeaderLine('User-Agent'));
     }
 
     public function testStartDeployment(): void

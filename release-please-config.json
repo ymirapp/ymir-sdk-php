@@ -7,6 +7,9 @@
         ".": {
             "release-type": "php",
             "pull-request-title-pattern": "chore: release ${version}",
+            "extra-files": [
+                { "type": "generic", "path": "src/Client.php" }
+            ],
             "changelog-sections": [
                 { "type" :"feat", "section" :"Features", "hidden": false },
                 { "type":"fix", "section": "Bug Fixes", "hidden": false },

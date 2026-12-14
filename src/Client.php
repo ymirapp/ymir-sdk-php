@@ -28,6 +28,11 @@ use Ymir\Sdk\Exception\UnexpectedApiResponseException;
 final class Client implements ClientInterface
 {
     /**
+     * The SDK's User-Agent.
+     */
+    private const USER_AGENT = 'ymir-sdk-php/1.5.0'; // x-release-please-version
+
+    /**
      * The base URL used to interact with the Ymir API.
      *
      * @var string
@@ -49,13 +54,21 @@ final class Client implements ClientInterface
     private $token;
 
     /**
+     * The User-Agent sent with each API request.
+     *
+     * @var string
+     */
+    private $userAgent;
+
+    /**
      * Constructor.
      */
-    public function __construct(GuzzleClientInterface $httpClient, string $baseUrl = 'https://ymirapp.com/api', ?string $token = null)
+    public function __construct(GuzzleClientInterface $httpClient, string $baseUrl = 'https://ymirapp.com/api', ?string $token = null, array $clientAgents = [])
     {
         $this->baseUrl = rtrim($baseUrl, '/').'/';
         $this->httpClient = $httpClient;
         $this->token = $token;
+        $this->userAgent = implode(' ', array_merge($clientAgents, [self::USER_AGENT]));
     }
 
     /**
@@ -928,7 +941,7 @@ final class Client implements ClientInterface
         $headers = [
             'Accept' => 'application/json',
             'Content-Type' => 'application/json',
-            'User-Agent' => 'ymir-sdk-php/1.3.0',
+            'User-Agent' => $this->userAgent,
         ];
         $method = strtoupper($method);
 
