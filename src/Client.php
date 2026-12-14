@@ -31,7 +31,7 @@ final class Client implements ClientInterface
     /**
      * The SDK's User-Agent.
      */
-    private const USER_AGENT = 'ymir-sdk-php/1.5.0'; // x-release-please-version
+    private const USER_AGENT = 'ymir-sdk-php/1.6.0'; // x-release-please-version
 
     /**
      * The base URL used to interact with the Ymir API.
