@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.6.0](https://github.com/ymirapp/ymir-sdk-php/compare/v1.5.0...v1.6.0) (2026-12-14)
+
+
+### Features
+
+* Include client identifiers and the SDK version in the User-Agent ([80c1e47](https://github.com/ymirapp/ymir-sdk-php/commit/80c1e47bb514df12772fc967a70612f15ef2a7e8))
+
+
+### Bug Fixes
+
+* Propagate asset signing failures and preserve asset paths ([b664947](https://github.com/ymirapp/ymir-sdk-php/commit/b6649470e4139fb67057ace0ea1e471cfd94263c))
+* Verify the Ymir API TLS certificate on all requests ([0e0dc91](https://github.com/ymirapp/ymir-sdk-php/commit/0e0dc913ca77f844260172ae578e446c5ba3fa2b))
+
 ## [1.5.0](https://github.com/ymirapp/ymir-sdk-php/compare/v1.4.1...v1.5.0) (2026-09-11)
 
 
