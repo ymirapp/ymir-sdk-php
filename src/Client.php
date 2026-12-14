@@ -16,6 +16,7 @@ namespace Ymir\Sdk;
 use GuzzleHttp\ClientInterface as GuzzleClientInterface;
 use GuzzleHttp\Exception\ClientException as GuzzleClientException;
 use GuzzleHttp\Pool;
+use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Request;
 use Illuminate\Support\Collection;
 use Psr\Http\Message\ResponseInterface;
@@ -773,17 +774,22 @@ final class Client implements ClientInterface
                 yield $this->createRequest('post', "/deployments/{$deploymentId}/signed-assets", ['assets' => $chunkedAssets]);
             }
         };
-        $signedAssetRequests = [];
+        $signedAssetRequests = collect();
 
         $pool = new Pool($this->httpClient, $requests($assetFiles), [
             'concurrency' => 10,
-            'fulfilled' => function (ResponseInterface $response) use (&$signedAssetRequests): void {
-                $signedAssetRequests[] = $this->decodeResponse($response);
+            'fulfilled' => function (ResponseInterface $response) use ($signedAssetRequests): void {
+                foreach ($this->decodeResponse($response) as $path => $request) {
+                    $signedAssetRequests->put($path, $request);
+                }
+            },
+            'rejected' => function ($reason, $index, PromiseInterface $promise): void {
+                if (PromiseInterface::PENDING === $promise->getState()) {
+                    $promise->reject($reason instanceof GuzzleClientException ? new ClientException($reason) : $reason);
+                }
             },
         ]);
         $pool->promise()->wait();
-
-        $signedAssetRequests = collect($signedAssetRequests)->collapse();
 
         if (!empty($assetFiles) && $signedAssetRequests->isEmpty()) {
             throw new UnexpectedApiResponseException('The Ymir API failed to return the signed asset requests');

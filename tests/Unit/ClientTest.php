@@ -18,9 +18,11 @@ use GuzzleHttp\ClientInterface as GuzzleClientInterface;
 use GuzzleHttp\Exception\ClientException as GuzzleClientException;
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\Promise\Promise;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Psr\Http\Message\RequestInterface;
 use Ymir\Sdk\Client;
 use Ymir\Sdk\Exception\ClientException;
@@ -30,6 +32,14 @@ use Ymir\Sdk\Tests\Mock\FunctionMockTrait;
 class ClientTest extends TestCase
 {
     use FunctionMockTrait;
+
+    public static function assetSigningErrors(): array
+    {
+        return [
+            'server error' => [503, ServerException::class, 'Signing service unavailable'],
+            'rate limit' => [429, ClientException::class, 'Too many signing requests'],
+        ];
+    }
 
     public static function invalidProviderUpdates(): array
     {
@@ -1681,6 +1691,44 @@ class ClientTest extends TestCase
         (new Client($httpClient, 'base_url'))->getSecrets($projectId, $environment);
     }
 
+    public function testGetSignedAssetRequestsPreservesPathsAcrossChunks(): void
+    {
+        $requests = $this->signAssetsInTwoChunks(new Response(200, [], '{"42":{"command":"copy"}}'));
+
+        $this->assertCount(501, $requests);
+        $this->assertSame(['command' => 'store'], $requests->get('1.css'));
+        $this->assertSame(['command' => 'copy'], $requests->get('42'));
+    }
+
+    public function testGetSignedAssetRequestsPreservesTheFirstErrorWhenChunksFailOutOfOrder(): void
+    {
+        $second = new Promise();
+        $first = new Promise(function () use (&$first, $second): void {
+            $second->resolve(new Response(429, [], '{"message":"Too many signing requests"}'));
+            $first->resolve(new Response(503));
+        });
+        $handler = MockHandler::createWithMiddleware([$first, $second]);
+        $client = new Client(new GuzzleClient(['handler' => $handler]));
+
+        $this->expectException(ClientException::class);
+        $this->expectExceptionCode(429);
+        $this->expectExceptionMessageMatches('/^Too many signing requests$/');
+
+        $client->getSignedAssetRequests(42, array_fill(0, 501, ['path' => 'style.css', 'hash' => 'abc']));
+    }
+
+    /**
+     * @dataProvider assetSigningErrors
+     */
+    public function testGetSignedAssetRequestsThrowsWhenTheSecondChunkFails(int $status, string $exception, string $message): void
+    {
+        $this->expectException($exception);
+        $this->expectExceptionCode($status);
+        $this->expectExceptionMessage($message);
+
+        $this->signAssetsInTwoChunks(new Response($status, [], json_encode(['message' => $message])));
+    }
+
     public function testGetSignedUploadRequestsReturnsNoSignedUploadRequests(): void
     {
         $this->expectException(UnexpectedApiResponseException::class);
@@ -2029,5 +2077,25 @@ class ClientTest extends TestCase
         $client->getSignedAssetRequests(42, [['path' => 'style.css', 'hash' => 'abc']]);
 
         $this->assertTrue($handler->getLastOptions()['verify']);
+    }
+
+    private function signAssetsInTwoChunks(Response $secondResponse): Collection
+    {
+        $assets = [];
+        $signedAssets = [];
+
+        for ($i = 1; $i <= 500; ++$i) {
+            $assets[] = ['path' => "{$i}.css", 'hash' => 'abc'];
+            $signedAssets["{$i}.css"] = ['command' => 'store'];
+        }
+
+        $assets[] = ['path' => '42', 'hash' => 'def'];
+        $handler = MockHandler::createWithMiddleware([
+            new Response(200, [], json_encode($signedAssets)),
+            $secondResponse,
+        ]);
+        $client = new Client(new GuzzleClient(['handler' => $handler]));
+
+        return $client->getSignedAssetRequests(42, $assets);
     }
 }
